@@ -1,34 +1,53 @@
 <!DOCTYPE html>
-<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vault</title></head>
-<body style="font-family:sans-serif;padding:20px;max-width:500px;margin:auto">
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vault</title>
+<style>
+body{font-family:sans-serif;background:#f6f6f6;padding:16px;max-width:520px;margin:auto}
+.card{background:white;padding:18px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+button{width:100%;padding:12px;background:#111;color:#fff;border:0;border-radius:10px;font-size:16px}
+input{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;box-sizing:border-box}
+.file{background:white;padding:12px;border-radius:12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.file a{word-break:break-all;color:#111;font-weight:600;text-decoration:none}
+.small{font-size:12px;color:#888}
+.copy,.del{border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+.copy{background:#eee}.del{background:#ffe8e8}
+#m{margin-top:12px;word-break:break-all}
+</style></head>
+<body>
 <h2>📁 Vault</h2>
+<div class="card">
 <input type="file" id="f"><br><br>
-<input id="pw" placeholder="Password (optional)" style="width:100%;padding:10px"><br><br>
-<button id="b" style="width:100%;padding:12px;background:black;color:white;border:0">Upload</button>
+<button id="b">⬆️ Upload</button>
 <p id="m"></p>
+</div>
 <div id="list"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sb = supabase.createClient("https://eadssjpywoxwlwuoabyd.supabase.co","sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs");
 document.getElementById('b').onclick = async()=>{
   const file=document.getElementById('f').files[0];
-  if(!file) return alert("Pick file");
+  if(!file) return alert("Pick a file first");
   const m=document.getElementById('m');
   m.textContent="Uploading...";
   const path=Date.now()+"_"+file.name.replaceAll(" ","_");
   const {error}=await sb.storage.from('vault-files').upload(path,file);
   if(error){m.textContent="ERROR: "+error.message;return;}
   const {data}=sb.storage.from('vault-files').getPublicUrl(path);
-  m.innerHTML='✅ Done!<br><a href="'+data.publicUrl+'">Open File</a><br><small>'+data.publicUrl+'</small>';
+  m.innerHTML='✅ Done!<br><a href="'+data.publicUrl+'">Open File</a><br><button class="copy" onclick="navigator.clipboard.writeText(\''+data.publicUrl+'\');this.textContent=\'Copied!\'">📋 Copy Link</button>';
   load();
 };
 async function load(){
-  const {data}=await sb.storage.from('vault-files').list("",{limit:20,sortBy:{column:'created_at',order:'desc'}});
+  const {data}=await sb.storage.from('vault-files').list("",{limit:50,sortBy:{column:'created_at',order:'desc'}});
   if(!data) return;
-  document.getElementById('list').innerHTML="<h3>Files</h3>"+data.map(x=>{
+  document.getElementById('list').innerHTML="<h3>Your Files</h3>"+data.map(x=>{
     const {data:u}=sb.storage.from('vault-files').getPublicUrl(x.name);
-    return '<div><a href="'+u.publicUrl+'">'+x.name+'</a></div>';
+    const clean=x.name.split("_").slice(1).join("_");
+    return '<div class="file"><div><a href="'+u.publicUrl+'" target="_blank">'+clean+'</a><div class="small">'+(x.metadata?.size?Math.round(x.metadata.size/1024)+" KB":"")+'</div></div><div><button class="copy" onclick="navigator.clipboard.writeText(\''+u.publicUrl+'\');this.textContent=\'Copied!\'">Copy</button> <button class="del" onclick="delFile(\''+x.name+'\')">🗑️</button></div></div>';
   }).join("");
+}
+async function delFile(name){
+  if(!confirm("Delete this file?")) return;
+  await sb.storage.from('vault-files').remove([name]);
+  load();
 }
 load();
 </script>
