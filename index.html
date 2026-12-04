@@ -16,7 +16,7 @@
 <p id="msg" style="word-break:break-all"></p>
 </div>
 <script>
-const sb = supabase.createClient("eadssjpywoxwlwuoabyd","sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs");
+createClient("https://eadssjpywoxwlwuoabyd.supabase.co","sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs")
 async function upload(){
   const msg=document.getElementById('msg'); msg.innerText='Uploading...';
   const f=document.getElementById('file').files[0];
