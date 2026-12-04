@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault v2 - Secure Sharing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0a0a0a;color:#fff;padding:20px}
+.card{max-width:520px;margin:0 auto;background:#161616;border:1px solid #2a2a2a;border-radius:16px;padding:20px}
+h1{font-size:24px;margin:0} p{color:#aaa;font-size:14px}
+input,select{width:100%;padding:12px;margin:8px 0;background:#222;border:1px solid #333;color:#fff;border-radius:10px}
+button{width:100%;padding:13px;background:#fff;color:#000;border:0;border-radius:10px;font-weight:700;cursor:pointer;margin-top:8px}
+#result{background:#0f2a1a;border:1px solid #2a5a3a;padding:12px;border-radius:10px;margin-top:12px;display:none;word-break:break-all}
+a{color:#7dd3fc}
+label{font-size:13px;color:#ccc}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🔐 Vault v2</h1>
+<p>Upload file, set password, expiry & burn. Share secure link.</p>
+
+<label>Select File</label>
+<input type="file" id="file">
+<label>Password (optional)</label>
+<input type="password" id="pwd" placeholder="Leave empty for no password">
+<label>Expires in</label>
+<select id="expiry">
+<option value="1">1 Hour</option>
+<option value="24" selected>24 Hours</option>
+<option value="168">7 Days</option>
+</select>
+<label><input type="checkbox" id="burn" style="width:auto"> Burn after 1 download</label>
+
+<button onclick="upload()">Create Secure Link →</button>
+<div id="status" style="margin-top:10px;font-size:13px;color:#aaa"></div>
+<div id="result"></div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://eadsjpyywoxxlwuoabyd.supabase.co";
+const SUPABASE_KEY = "sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs";
+  const f=document.getElementById('file').files[0];
+  if(!f) return alert('Select a file first');
+  const pwd=document.getElementById('pwd').value;
+  const expHours=parseInt(document.getElementById('expiry').value);
+  const burn=document.getElementById('burn').checked;
+  document.getElementById('status').innerText='Uploading... please wait';
+  const fileName=Date.now()+'-'+f.name.replace(/[^a-zA-Z0-9.-]/g,'_');
+  // 1. Upload to Storage
+  const up=await fetch(`${SUPABASE_URL}/storage/v1/object/vault-files/${fileName}`,{
+    method:'POST', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':f.type},
+    body:f
+  });
+  if(!up.ok){ document.getElementById('status').innerText='Upload failed: '+await up.text(); return; }
+  // 2. Create link record
+  const slug=Math.random().toString(36).slice(2,8);
+  const expires=new Date(Date.now()+expHours*3600*1000).toISOString();
+  const res=await fetch(`${SUPABASE_URL}/rest/v1/vault_links`,{
+    method:'POST', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json','Prefer':'return=representation'},
+    body:JSON.stringify({slug,file_name:f.name,file_path:fileName,password:pwd||null,expires_at:expires,burn_after_download:burn,max_downloads:burn?1:null})
+  });
+  if(!res.ok){ document.getElementById('status').innerText='DB failed: '+await res.text(); return; }
+  const link=`${location.origin}/view.html?slug=${slug}`;
+  document.getElementById('status').innerText='Done! ✅';
+  const r=document.getElementById('result');
+  r.style.display='block';
+  r.innerHTML=`<b>Your Secure Link:</b><br><a href="${link}">${link}</a><br><br><button onclick="navigator.clipboard.writeText('${link}');alert('Copied!')">Copy Link</button>`;
+}
+</script>
+</body>
+</html>
