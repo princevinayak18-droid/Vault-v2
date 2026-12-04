@@ -25,6 +25,9 @@ async function upload(){
   const path=slug+'/'+f.name;
   const {error:upErr}=await sb.storage.from('vault-files').upload(path,f);
   if(upErr){msg.innerText='Upload Error: '+upErr.message;return;}
+  const link2=location.origin+'/view.html?slug='+slug;
+msg.innerHTML='✅ Done!<br><a href="'+link2+'">'+link2+'</a>';
+return;
   const exp=new Date(Date.now()+parseInt(document.getElementById('expiry').value)*3600*1000).toISOString();
   const {error:dbErr}=await sb.from('vault_links').insert({slug,file_name:f.name,file_path:path,password:document.getElementById('pwd').value||null,expires_at:exp,max_downloads:parseInt(document.getElementById('maxDl').value)||5});
   if(dbErr){msg.innerText='DB Error: '+dbErr.message;return;}
