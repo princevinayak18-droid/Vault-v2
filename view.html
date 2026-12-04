@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault v2 - Download</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0a0a0a;color:#fff;padding:20px}
+.card{max-width:520px;margin:0 auto;background:#161616;border:1px solid #2a2a2a;border-radius:16px;padding:20px;text-align:center}
+input{width:100%;padding:12px;margin:8px 0;background:#222;border:1px solid #333;color:#fff;border-radius:10px}
+button{width:100%;padding:13px;background:#fff;color:#000;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🔐 Vault v2</h1>
+<p id="info">Loading secure file...</p>
+<div id="pwdBox" style="display:none">
+<input type="password" id="pwdInput" placeholder="Enter password to unlock">
+<button onclick="checkPwd()">Unlock & Download</button>
+</div>
+<button id="dlBtn" style="display:none" onclick="download()">⬇️ Download File</button>
+<p id="err" style="color:#ff7777"></p>
+</div>
+<script>
+const SUPABASE_URL="https://eadsjpyywoxxlwuoabyd.supabase.co";
+const SUPABASE_KEY="sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs";
+const slug=new URLSearchParams(location.search).get('slug');
+let data=null;
+async function load(){
+  if(!slug){document.getElementById('info').innerText='Invalid link';return;}
+  const res=await fetch(`${SUPABASE_URL}/rest/v1/vault_links?slug=eq.${slug}&select=*`,{headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}});
+  const j=await res.json();
+  if(!j.length){document.getElementById('info').innerText='Link not found or expired';return;}
+  data=j[0];
+  if(new Date(data.expires_at)<new Date()){document.getElementById('info').innerText='This link has expired';return;}
+  if(data.download_count>= (data.max_downloads||9999)){document.getElementById('info').innerText='Download limit reached - Burned!';return;}
+  document.getElementById('info').innerText='File: '+data.file_name;
+  if(data.password){document.getElementById('pwdBox').style.display='block';}
+  else{document.getElementById('dlBtn').style.display='block';}
+}
+function checkPwd(){
+  if(document.getElementById('pwdInput').value===data.password){
+    document.getElementById('pwdBox').style.display='none';
+    document.getElementById('dlBtn').style.display='block';
+  } else {document.getElementById('err').innerText='Wrong password!';}
+}
+async function download(){
+  const res=await fetch(`${SUPABASE_URL}/storage/v1/object/sign/vault-files/${data.file_path}`,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:60})});
+  const j=await res.json();
+  if(!j.signedURL){document.getElementById('err').innerText='Download failed: '+JSON.stringify(j);return;}
+  window.open(SUPABASE_URL+j.signedURL,'_blank');
+  // increase count
+  await fetch(`${SUPABASE_URL}/rest/v1/vault_links?slug=eq.${slug}`,{method:'PATCH',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({download_count:data.download_count+1})});
+}
+load();
+</script>
+</body>
+</html>
