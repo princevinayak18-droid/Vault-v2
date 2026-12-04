@@ -1,37 +1,35 @@
 <!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vault v2</title>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Vault</title></head>
+<body style="font-family:sans-serif;padding:20px;max-width:500px;margin:auto">
+<h2>📁 Vault</h2>
+<input type="file" id="f"><br><br>
+<input id="pw" placeholder="Password (optional)" style="width:100%;padding:10px"><br><br>
+<button id="b" style="width:100%;padding:12px;background:black;color:white;border:0">Upload</button>
+<p id="m"></p>
+<div id="list"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0a0a0a;color:#fff;padding:20px}.card{max-width:520px;margin:0 auto;background:#161616;border:1px solid #2a2a2a;border-radius:16px;padding:20px}input,select{width:100%;padding:12px;margin:8px 0;background:#222;border:1px solid #333;color:#fff;border-radius:10px}button{width:100%;padding:13px;background:#fff;color:#000;border:0;border-radius:10px;font-weight:700;cursor:pointer}</style>
-</head>
-<body><div class="card">
-<h1>🔐 Vault v2</h1>
-<input type="file" id="file">
-<input type="password" id="pwd" placeholder="Password (optional)">
-<select id="expiry"><option value="1">Expire in 1 Hour</option><option value="24">Expire in 24 Hours</option><option value="168">Expire in 7 Days</option></select>
-<input type="number" id="maxDl" value="5">
-<button onclick="upload()">Create Secure Link →</button>
-<p id="msg" style="word-break:break-all"></p>
-</div>
 <script>
-createClient("https://eadssjpywoxwlwuoabyd.supabase.co","sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs")
-async function upload(){
-  const msg=document.getElementById('msg'); msg.innerText='Uploading...';
-  const f=document.getElementById('file').files[0];
-  if(!f){msg.innerText='Select file first';return;}
-  const slug=Math.random().toString(36).slice(2,10);
-  const path=slug+'/'+f.name;
-  const {error:upErr}=await sb.storage.from('vault-files').upload(path,f);
-  if(upErr){msg.innerText='Upload Error: '+upErr.message;return;}
-  const link2=location.origin+'/view.html?slug='+slug;
-msg.innerHTML='✅ Done!<br><a href="'+link2+'">'+link2+'</a>';
-return;
-  const exp=new Date(Date.now()+parseInt(document.getElementById('expiry').value)*3600*1000).toISOString();
-  const {error:dbErr}=await sb.from('vault_links').insert({slug,file_name:f.name,file_path:path,password:document.getElementById('pwd').value||null,expires_at:exp,max_downloads:parseInt(document.getElementById('maxDl').value)||5});
-  if(dbErr){msg.innerText='DB Error: '+dbErr.message;return;}
-  const link=location.origin+'/view.html?slug='+slug;
-  msg.innerHTML='✅ Done!<br><a href="'+link+'" style="color:#4ade80">'+link+'</a>';
+const sb = supabase.createClient("https://eadssjpywoxwlwuoabyd.supabase.co","sb_publishable_yJKtOMUsglFoNZxlVeSwtg_UA68kwNs");
+document.getElementById('b').onclick = async()=>{
+  const file=document.getElementById('f').files[0];
+  if(!file) return alert("Pick file");
+  const m=document.getElementById('m');
+  m.textContent="Uploading...";
+  const path=Date.now()+"_"+file.name.replaceAll(" ","_");
+  const {error}=await sb.storage.from('vault-files').upload(path,file);
+  if(error){m.textContent="ERROR: "+error.message;return;}
+  const {data}=sb.storage.from('vault-files').getPublicUrl(path);
+  m.innerHTML='✅ Done!<br><a href="'+data.publicUrl+'">Open File</a><br><small>'+data.publicUrl+'</small>';
+  load();
+};
+async function load(){
+  const {data}=await sb.storage.from('vault-files').list("",{limit:20,sortBy:{column:'created_at',order:'desc'}});
+  if(!data) return;
+  document.getElementById('list').innerHTML="<h3>Files</h3>"+data.map(x=>{
+    const {data:u}=sb.storage.from('vault-files').getPublicUrl(x.name);
+    return '<div><a href="'+u.publicUrl+'">'+x.name+'</a></div>';
+  }).join("");
 }
-</script></body></html>
+load();
+</script>
+</body></html>
